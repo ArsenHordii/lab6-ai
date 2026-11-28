@@ -1,0 +1,41 @@
+{
+  "name": "lab6-ai",
+  "version": "1.0.0",
+  "main": "server/server.js",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env server/server.js",
+    "server": "node --watch --env-file-if-exists=.env server/server.js",
+    "dev": "vite",
+    "build": "vite build",
+    "seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "test:api": "newman run postman/auth.postman_collection.json -e postman/local.postman_environment.json -r cli,htmlextra --reporter-htmlextra-export reports/newman-report.html --reporter-htmlextra-title \"Study Tracker — тести API\"",
+    "load": "node scripts/load-test.mjs",
+    "ai:models": "node --env-file-if-exists=.env scripts/ai-models.mjs"
+  },
+  "author": "Гордій А. А.",
+  "license": "ISC",
+  "description": "Study Tracker — інтеграція з AI (Google Gemini): чат-помічник і аналіз тексту завдань (ЛР №6)",
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "bcryptjs": "^3.0.3",
+    "connect-mongo": "^6.0.0",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.5",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.13.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "autocannon": "^9.0.0",
+    "newman": "^6.2.3",
+    "newman-reporter-htmlextra": "^1.23.1"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  }
+}

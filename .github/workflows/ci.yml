@@ -1,0 +1,51 @@
+# Безперервна інтеграція: на кожен push збираємо клієнт, запускаємо сервер із тимчасовою MongoDB
+# і проганяємо колекцію Postman. Render розгортає нову версію лише після успішного проходження.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      mongo:
+        image: mongo:8
+        ports: ["27017:27017"]
+    env:
+      NODE_ENV: test
+      PORT: 3006
+      MONGO_URL: mongodb://127.0.0.1:27017/lab6_ci
+      BCRYPT_ROUNDS: 10
+      AI_PROVIDER: mock # у CI немає ключа API — використовується тестовий провайдер
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Аудит безпеки залежностей (production)
+        run: npm audit --omit=dev --audit-level=high
+      - run: npm run build
+      - name: Запуск сервера
+        run: |
+          export SESSION_SECRET=$(openssl rand -hex 32)
+          npm start > server.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://localhost:3006/api/health && exit 0; sleep 1; done
+          cat server.log; exit 1
+      - name: Тести API (Newman)
+        run: npm run test:api
+      - name: Навантажувальний тест
+        run: npm run load -- http://localhost:3006 5 10
+      - name: Журнал сервера
+        if: always()
+        run: cat server.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reports
+          path: reports/

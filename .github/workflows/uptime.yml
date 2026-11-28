@@ -1,0 +1,28 @@
+# Зовнішній моніторинг доступності: кожні 6 годин (і вручну) перевіряємо розгорнутий сервіс.
+# Результат — у підсумку запуску (Job summary); при недоступності запуск позначається як невдалий.
+name: Uptime check
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+env:
+  PROD_URL: https://study-tracker-lab6.onrender.com
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Перевірка /api/health
+        run: |
+          # безкоштовний екземпляр Render «засинає» без запитів, тому перший запит може тривати до хвилини
+          for i in 1 2 3; do
+            if curl -fsS --max-time 90 -o health.json -w '%{http_code} %{time_total}\n' "$PROD_URL/api/health" > timing.txt; then break; fi
+            sleep 20
+          done
+          read code time < timing.txt || true
+          echo "### $PROD_URL" >> $GITHUB_STEP_SUMMARY
+          echo "HTTP $code, час відповіді ${time} с" >> $GITHUB_STEP_SUMMARY
+          echo '```json' >> $GITHUB_STEP_SUMMARY; cat health.json >> $GITHUB_STEP_SUMMARY; echo '```' >> $GITHUB_STEP_SUMMARY
+          grep -q '"status":"ok"' health.json

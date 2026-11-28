@@ -1,0 +1,41 @@
+# Render Blueprint — опис інфраструктури як коду (Infrastructure as Code).
+# Render створює вебсервіс за цим файлом: New → Blueprint → вибрати репозиторій.
+services:
+  - type: web
+    name: study-tracker-lab6
+    runtime: node
+    plan: free
+    region: frankfurt
+    branch: main
+    # лише робочі залежності (без інструментів тестування) — менше пакетів і жодних вразливостей з devDependencies
+    buildCommand: npm ci --omit=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: checksPass # деплой лише після успішних перевірок GitHub Actions (CI)
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: MONGO_URL # рядок підключення MongoDB Atlas — вводиться вручну в панелі Render, у репозиторій не потрапляє
+        sync: false
+      - key: SESSION_SECRET # Render сам згенерує випадкове значення
+        generateValue: true
+      - key: SESSION_TTL_HOURS
+        value: "2"
+      - key: BCRYPT_ROUNDS
+        value: "12"
+      - key: SLOW_REQUEST_MS
+        value: "800"
+      - key: LOG_FORMAT
+        value: json
+      - key: AI_PROVIDER
+        value: gemini
+      - key: GEMINI_API_KEY # ключ Google AI Studio — секрет, вводиться вручну в панелі Render
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-2.5-flash
+      - key: AI_MAX_OUTPUT_TOKENS
+        value: "1024"
+      - key: AI_RATE_LIMIT
+        value: "30"
