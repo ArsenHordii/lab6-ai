@@ -23,7 +23,7 @@ const schema = z
     // AI: провайдер gemini (Google AI Studio) або mock (детерміновані відповіді для тестів і CI)
     AI_PROVIDER: z.enum(['gemini', 'mock'], { error: 'gemini або mock' }).optional(),
     GEMINI_API_KEY: z.string().min(20, 'схоже на некоректний ключ').optional(),
-    GEMINI_MODEL: z.string().regex(/^[\w.-]+$/, 'некоректна назва моделі').default('gemini-2.5-flash'),
+    GEMINI_MODEL: z.string().regex(/^[\w.-]+$/, 'некоректна назва моделі').default('gemini-3.1-flash-lite'),
     AI_MAX_OUTPUT_TOKENS: z.coerce.number({ error: 'має бути числом' }).int().min(64).max(8192).default(1024),
     AI_TIMEOUT_MS: z.coerce.number({ error: 'має бути числом' }).int().min(1000).max(120000).default(30000),
     AI_RATE_LIMIT: z.coerce.number({ error: 'має бути числом' }).int().min(1).max(1000).default(30),

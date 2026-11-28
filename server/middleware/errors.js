@@ -48,8 +48,11 @@ export function errorHandler(err, _req, res, _next) {
 
   if (status >= 500) {
     console.error(err)
-    message = 'Внутрішня помилка сервера'
-    details = undefined
+    // текст неочікуваних помилок не розкриваємо; власні HttpError (наприклад, від AI-сервісу) вже безпечні
+    if (!(err instanceof HttpError)) {
+      message = 'Внутрішня помилка сервера'
+      details = undefined
+    }
   }
   res.status(status).json({ error: { status, message, ...(details && { details }) } })
 }

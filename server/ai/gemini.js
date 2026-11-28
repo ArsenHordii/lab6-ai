@@ -13,7 +13,7 @@ function body({ system, messages, temperature = 0.7, schema }) {
       temperature,
       maxOutputTokens: config.ai.maxOutputTokens,
       ...(schema && { responseMimeType: 'application/json', responseSchema: schema }),
-      // для моделей серії 2.5 Flash вимикаємо «роздуми» — швидша відповідь і менше токенів
+      // для моделей 2.5 Flash вимикаємо «роздуми» — швидша відповідь і менше токенів
       ...(/2\.5-flash/.test(config.ai.model) && { thinkingConfig: { thinkingBudget: 0 } }),
     },
     safetySettings: [
@@ -74,7 +74,8 @@ export async function stream(opts, onChunk) {
   let usage = { input: 0, output: 0 }
   try {
     for await (const part of res.body) {
-      buffer += decoder.decode(part, { stream: true })
+      // події SSE можуть розділятися як \n\n, так і \r\n\r\n — нормалізуємо кінці рядків
+      buffer += decoder.decode(part, { stream: true }).replace(/\r\n/g, '\n')
       let i
       while ((i = buffer.indexOf('\n\n')) >= 0) {
         const event = buffer.slice(0, i)
