@@ -23,9 +23,11 @@ const schema = z
     // AI: провайдер gemini (Google AI Studio) або mock (детерміновані відповіді для тестів і CI)
     AI_PROVIDER: z.enum(['gemini', 'mock'], { error: 'gemini або mock' }).optional(),
     GEMINI_API_KEY: z.string().min(20, 'схоже на некоректний ключ').optional(),
-    GEMINI_MODEL: z.string().regex(/^[\w.-]+$/, 'некоректна назва моделі').default('gemini-3.1-flash-lite'),
+    GEMINI_MODEL: z.string().regex(/^[\w.-]+$/, 'некоректна назва моделі').default('gemini-3.5-flash-lite'),
+    // запасні моделі через кому: використовуються, якщо основна перевантажена (503), вичерпано ліміт (429) або таймаут
+    GEMINI_FALLBACK_MODELS: z.string().regex(/^[\w.,-]*$/, 'назви моделей через кому').default('gemini-flash-lite-latest,gemini-3.1-flash-lite'),
     AI_MAX_OUTPUT_TOKENS: z.coerce.number({ error: 'має бути числом' }).int().min(64).max(8192).default(1024),
-    AI_TIMEOUT_MS: z.coerce.number({ error: 'має бути числом' }).int().min(1000).max(120000).default(30000),
+    AI_TIMEOUT_MS: z.coerce.number({ error: 'має бути числом' }).int().min(1000).max(120000).default(20000),
     AI_RATE_LIMIT: z.coerce.number({ error: 'має бути числом' }).int().min(1).max(1000).default(30),
     // змінні, які Render задає автоматично
     RENDER_GIT_COMMIT: z.string().optional(),
@@ -73,6 +75,7 @@ export const config = {
     provider: env.AI_PROVIDER || (env.GEMINI_API_KEY ? 'gemini' : 'mock'),
     apiKey: env.GEMINI_API_KEY,
     model: env.GEMINI_MODEL,
+    fallbackModels: env.GEMINI_FALLBACK_MODELS.split(',').map((m) => m.trim()).filter((m) => m && m !== env.GEMINI_MODEL),
     maxOutputTokens: env.AI_MAX_OUTPUT_TOKENS,
     timeoutMs: env.AI_TIMEOUT_MS,
     rateLimit: env.AI_RATE_LIMIT,
@@ -95,5 +98,6 @@ export function describeConfig() {
     AI_PROVIDER: config.ai.provider,
     GEMINI_API_KEY: env.GEMINI_API_KEY ? `задано (${env.GEMINI_API_KEY.length} символів)` : 'не задано',
     GEMINI_MODEL: config.ai.provider === 'gemini' ? config.ai.model : '—',
+    GEMINI_FALLBACK_MODELS: config.ai.provider === 'gemini' ? config.ai.fallbackModels.join(',') : '—',
   }
 }

@@ -65,13 +65,13 @@ router.post('/chat', aiLimiter, validateBody(chatSchema), async (req, res) => {
 
   try {
     const messages = [...history.reverse(), userMessage].map((m) => ({ role: m.role, text: m.text }))
-    const { text, usage, ms } = await chatStream(
+    const { text, usage, ms, model } = await chatStream(
       { system: chatSystem(req.user, tasks), messages, signal: abort.signal },
       (chunk) => send({ type: 'chunk', text: chunk }),
     )
     if (!text.trim()) throw new HttpError(502, 'AI повернув порожню відповідь')
-    const reply = await ChatMessage.create({ owner: req.user._id, role: 'model', text, usage, ms, model: aiInfo.model })
-    log('info', `AI-чат: відповідь за ${ms} мс`, { tokensIn: usage.input, tokensOut: usage.output })
+    const reply = await ChatMessage.create({ owner: req.user._id, role: 'model', text, usage, ms, model })
+    log('info', `AI-чат: відповідь за ${ms} мс`, { model, tokensIn: usage.input, tokensOut: usage.output })
     send({ type: 'done', message: reply })
   } catch (e) {
     if (!abort.signal.aborted) {

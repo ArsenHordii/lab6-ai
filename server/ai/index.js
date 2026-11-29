@@ -36,7 +36,7 @@ const analysisSchema = z.object({
 })
 
 export async function analyzeTask(task, signal) {
-  const { text, usage, ms } = await measured('analyze', () =>
+  const { text, usage, ms, model } = await measured('analyze', () =>
     provider.generate({
       system: ANALYZE_SYSTEM,
       messages: [{ role: 'user', text: analyzeInput(task) }],
@@ -52,5 +52,5 @@ export async function analyzeTask(task, signal) {
     recordAi({ op: 'analyze-invalid', ms: 0, ok: false })
     throw new AiError(502, 'AI повернув відповідь у неочікуваному форматі. Спробуйте ще раз')
   }
-  return { analysis: { ...parsed, model: aiInfo.model, analyzedAt: new Date() }, usage, ms }
+  return { analysis: { ...parsed, model, analyzedAt: new Date() }, usage, ms }
 }

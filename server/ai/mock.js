@@ -18,18 +18,18 @@ export async function generate({ system, messages, schema }) {
       keywords: words.filter((w) => w.length > 5).slice(0, 4),
       risks: 'Тестовий режим: аналіз згенеровано без AI',
     }
-    return { text: JSON.stringify(result), usage: { input: tokens(system + last), output: 60 } }
+    return { text: JSON.stringify(result), usage: { input: tokens(system + last), output: 60 }, model: 'mock' }
   }
   const text = `Це тестова відповідь (AI_PROVIDER=mock).\n\nВи написали: «${last.slice(0, 200)}».\n\n- Підключіть ключ Gemini, щоб отримувати справжні відповіді.`
-  return { text, usage: { input: tokens(system + last), output: tokens(text) } }
+  return { text, usage: { input: tokens(system + last), output: tokens(text) }, model: 'mock' }
 }
 
 export async function stream(opts, onChunk) {
-  const { text, usage } = await generate(opts)
+  const { text, usage, model } = await generate(opts)
   for (const piece of text.match(/\S+\s*/g) ?? []) {
     if (opts.signal?.aborted) break
     onChunk(piece)
     await wait(15)
   }
-  return { text, usage }
+  return { text, usage, model }
 }

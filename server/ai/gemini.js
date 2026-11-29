@@ -26,26 +26,28 @@ function body({ system, messages, temperature = 0.7, schema }) {
   }
 }
 
-// Повтор запиту при тимчасовій перевантаженості сервісу (503) або ліміті (429): до 2 повторів з паузою
+// Ланцюжок моделей: якщо модель перевантажена (503), вичерпано її ліміт (429), вона не відповіла вчасно (504)
+// або недоступна (404) — запит автоматично повторюється з наступною моделлю зі списку GEMINI_FALLBACK_MODELS
+const RETRYABLE = new Set([404, 429, 503, 504])
+
 async function call(method, payload, signal) {
-  for (let attempt = 0; ; attempt++) {
+  const models = [config.ai.model, ...config.ai.fallbackModels]
+  for (let i = 0; ; i++) {
     try {
-      return await callOnce(method, payload, signal)
+      return { ...(await callOnce(models[i], method, payload, signal)), model: models[i] }
     } catch (e) {
-      const retryable = e.status === 503 || e.status === 429
-      if (!retryable || attempt >= 2 || signal?.aborted) throw e
-      console.warn(`[ai] повтор запиту через ${e.status} (спроба ${attempt + 2})`)
-      await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt))
+      if (!RETRYABLE.has(e.status) || i >= models.length - 1 || signal?.aborted) throw e
+      console.warn(`[ai] ${models[i]} → ${e.status}, переходимо на ${models[i + 1]}`)
     }
   }
 }
 
-async function callOnce(method, payload, signal) {
+async function callOnce(model, method, payload, signal) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(new Error('timeout')), config.ai.timeoutMs)
   signal?.addEventListener('abort', () => ctrl.abort(signal.reason))
   try {
-    const res = await fetch(`${BASE}/${config.ai.model}:${method}`, {
+    const res = await fetch(`${BASE}/${model}:${method}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': config.ai.apiKey },
       body: JSON.stringify(payload),
@@ -53,7 +55,7 @@ async function callOnce(method, payload, signal) {
     })
     if (!res.ok) {
       const detail = await res.text().catch(() => '')
-      console.error(`[ai] Gemini ${res.status}: ${detail.slice(0, 300)}`)
+      console.error(`[ai] ${model} ${res.status}: ${detail.replace(/\s+/g, ' ').slice(0, 200)}`)
       throw fromProviderStatus(res.status)
     }
     return { res, timer }
@@ -79,15 +81,18 @@ function textOf(data) {
 }
 
 export async function generate(opts) {
-  const { res, timer } = await call('generateContent', body(opts), opts.signal)
-  clearTimeout(timer)
-  const data = await res.json()
-  return { text: textOf(data), usage: usageOf(data.usageMetadata) }
+  const { res, timer, model } = await call('generateContent', body(opts), opts.signal)
+  try {
+    const data = await res.json()
+    return { text: textOf(data), usage: usageOf(data.usageMetadata), model }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 // Потокова генерація (Server-Sent Events): onChunk викликається для кожного фрагмента тексту
 export async function stream(opts, onChunk) {
-  const { res, timer } = await call('streamGenerateContent?alt=sse', body(opts), opts.signal)
+  const { res, timer, model } = await call('streamGenerateContent?alt=sse', body(opts), opts.signal)
   const decoder = new TextDecoder()
   let buffer = ''
   let text = ''
@@ -115,5 +120,5 @@ export async function stream(opts, onChunk) {
   } finally {
     clearTimeout(timer)
   }
-  return { text, usage }
+  return { text, usage, model }
 }
