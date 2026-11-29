@@ -24,11 +24,12 @@ export default function Markdown({ text }) {
   text.split('\n').forEach((raw, i) => {
     const line = raw.trimEnd()
     const ul = line.match(/^\s*[-*•]\s+(.*)/)
-    const ol = line.match(/^\s*\d+[.)]\s+(.*)/)
+    const ol = line.match(/^\s*(\d+)[.)]\s+(.*)/)
     if (ul || ol) {
       const type = ul ? 'ul' : 'ol'
-      if (!list || list.type !== type) blocks.push((list = { type, items: [] }))
-      list.items.push((ul || ol)[1])
+      // нумерований список зберігає номер з відповіді (якщо між пунктами були інші елементи)
+      if (!list || list.type !== type) blocks.push((list = { type, items: [], start: ol ? Number(ol[1]) : undefined }))
+      list.items.push(ul ? ul[1] : ol[2])
       return
     }
     list = null
@@ -40,7 +41,7 @@ export default function Markdown({ text }) {
     <div className="md">
       {blocks.map((b, i) =>
         b.type === 'ul' || b.type === 'ol' ? (
-          <b.type key={i}>
+          <b.type key={i} start={b.start}>
             {b.items.map((it, j) => (
               <li key={j}>{inline(it, `${i}-${j}`)}</li>
             ))}
