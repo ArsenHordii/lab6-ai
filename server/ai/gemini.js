@@ -16,15 +16,31 @@ function body({ system, messages, temperature = 0.7, schema }) {
       // для моделей 2.5 Flash вимикаємо «роздуми» — швидша відповідь і менше токенів
       ...(/2\.5-flash/.test(config.ai.model) && { thinkingConfig: { thinkingBudget: 0 } }),
     },
+    // Фільтри безпеки Gemini. Для HARASSMENT/HATE_SPEECH поріг «лише високий»: на рівні MEDIUM модель
+    // давала хибні спрацювання на звичайних навчальних планах (приблизно 1 з 3 запитів)
     safetySettings: [
-      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
-      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
+      { category: 'HARM_CATEGORY_HARASSMENT', threshold: 'BLOCK_ONLY_HIGH' },
+      { category: 'HARM_CATEGORY_HATE_SPEECH', threshold: 'BLOCK_ONLY_HIGH' },
       { category: 'HARM_CATEGORY_DANGEROUS_CONTENT', threshold: 'BLOCK_MEDIUM_AND_ABOVE' },
     ],
   }
 }
 
+// Повтор запиту при тимчасовій перевантаженості сервісу (503) або ліміті (429): до 2 повторів з паузою
 async function call(method, payload, signal) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await callOnce(method, payload, signal)
+    } catch (e) {
+      const retryable = e.status === 503 || e.status === 429
+      if (!retryable || attempt >= 2 || signal?.aborted) throw e
+      console.warn(`[ai] повтор запиту через ${e.status} (спроба ${attempt + 2})`)
+      await new Promise((r) => setTimeout(r, 1000 * 2 ** attempt))
+    }
+  }
+}
+
+async function callOnce(method, payload, signal) {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(new Error('timeout')), config.ai.timeoutMs)
   signal?.addEventListener('abort', () => ctrl.abort(signal.reason))
@@ -54,7 +70,11 @@ const usageOf = (u = {}) => ({ input: u.promptTokenCount ?? 0, output: u.candida
 function textOf(data) {
   const c = data.candidates?.[0]
   if (!c && data.promptFeedback?.blockReason) throw new AiError(422, 'Запит відхилено фільтрами безпеки AI-сервісу')
-  if (c?.finishReason === 'SAFETY') throw new AiError(422, 'Відповідь заблоковано фільтрами безпеки AI-сервісу')
+  if (c?.finishReason === 'SAFETY' || c?.finishReason === 'PROHIBITED_CONTENT') {
+    const flagged = (c.safetyRatings ?? []).filter((r) => r.blocked || r.probability === 'HIGH' || r.probability === 'MEDIUM')
+    console.warn(`[ai] блокування (${c.finishReason}): ${JSON.stringify(flagged.map((r) => [r.category, r.probability]))}`)
+    throw new AiError(422, 'Відповідь заблоковано фільтрами безпеки AI-сервісу')
+  }
   return (c?.content?.parts ?? []).map((p) => p.text ?? '').join('')
 }
 

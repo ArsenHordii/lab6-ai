@@ -132,6 +132,22 @@ export default function StatusPage() {
         </div>
       </section>
 
+      {m.ai && (
+        <section className="panel">
+          <h2>✨ AI-сервіс ({m.ai.provider === 'gemini' ? `Google Gemini · ${m.ai.model}` : 'mock'})</h2>
+          <div className="metrics ai-metrics">
+            <Card label="AI-запитів" value={m.ai.calls} hint={`помилок: ${m.ai.errors}`} tone={m.ai.errors ? 'warn' : ''} />
+            <Card label="Час відповіді AI (p50)" value={(m.ai.latencyMs.p50 / 1000).toFixed(1)} unit="с" hint={`p95 ${(m.ai.latencyMs.p95 / 1000).toFixed(1)} с`} />
+            <Card label="Токени (вхід / вихід)" value={`${m.ai.tokensIn} / ${m.ai.tokensOut}`} />
+            <Card
+              label="За операціями"
+              value={Object.keys(m.ai.byOp).length}
+              hint={Object.entries(m.ai.byOp).map(([k, v]) => `${k}: ${v.calls} (≈${(v.avgMs / 1000).toFixed(1)} с)`).join(' · ') || '—'}
+            />
+          </div>
+        </section>
+      )}
+
       <section className="panel">
         <h2>Маршрути</h2>
         <table className="storage routes">

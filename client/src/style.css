@@ -223,3 +223,4 @@ button.link:hover { text-decoration: underline; }
 .chat-input { display: flex; gap: 10px; align-items: flex-end; }
 .chat-input textarea { resize: none; }
 .chat-input button { padding: 12px 18px; }
+.ai-metrics { margin-bottom: 0; }
