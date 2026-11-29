@@ -5,6 +5,12 @@ import { HttpError } from '../middleware/errors.js'
 export class AiError extends HttpError {}
 
 export function fromProviderStatus(status) {
+  const err = mapStatus(status)
+  err.providerStatus = status // початковий статус від Gemini — для вибору запасної моделі
+  return err
+}
+
+function mapStatus(status) {
   if (status === 429) return new AiError(429, 'Вичерпано ліміт запитів до AI-сервісу. Спробуйте за хвилину')
   if (status === 400 || status === 401 || status === 403) return new AiError(502, 'AI-сервіс відхилив запит (перевірте ключ API та модель)')
   if (status === 404) return new AiError(502, 'Модель AI не знайдена (перевірте GEMINI_MODEL)')

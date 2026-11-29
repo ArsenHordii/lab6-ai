@@ -36,8 +36,9 @@ async function call(method, payload, signal) {
     try {
       return { ...(await callOnce(models[i], method, payload, signal)), model: models[i] }
     } catch (e) {
-      if (!RETRYABLE.has(e.status) || i >= models.length - 1 || signal?.aborted) throw e
-      console.warn(`[ai] ${models[i]} → ${e.status}, переходимо на ${models[i + 1]}`)
+      const status = e.providerStatus ?? e.status
+      if (!RETRYABLE.has(status) || i >= models.length - 1 || signal?.aborted) throw e
+      console.warn(`[ai] ${models[i]} → ${status}, переходимо на ${models[i + 1]}`)
     }
   }
 }
